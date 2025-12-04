@@ -38,7 +38,7 @@ class VectorService:
                 self.pc = None
 
         except Exception as e:
-             with open("backend_debug.log", "a") as f:
+             with open("backend_debug.log", "a", encoding="utf-8") as f:
                 f.write(f"INIT EXCEPTION: {str(e)}\n")
              logger.error(f"Error initializing VectorService: {e}")
              self.embeddings = None
@@ -77,11 +77,11 @@ class VectorService:
             total_docs = len(documents)
             BATCH_SIZE = 5 # Reduced batch size further for safety
             
-            with open("backend_debug.log", "a") as f:
+            with open("backend_debug.log", "a", encoding="utf-8") as f:
                 f.write(f"STORE: Starting upload of {total_docs} docs in batches of {BATCH_SIZE}\n")
 
             for i, doc_batch in enumerate(batch(documents, BATCH_SIZE)):
-                with open("backend_debug.log", "a") as f:
+                with open("backend_debug.log", "a", encoding="utf-8") as f:
                     f.write(f"STORE: Uploading batch {i+1}...\n")
                 
                 try:
@@ -90,7 +90,7 @@ class VectorService:
                     time.sleep(5) # Increased sleep time
                 except Exception as batch_e:
                     logger.error(f"Batch {i+1} failed after retries: {batch_e}")
-                    with open("backend_debug.log", "a") as f:
+                    with open("backend_debug.log", "a", encoding="utf-8") as f:
                         f.write(f"BATCH ERROR: {str(batch_e)}\n")
                     # Fallback: Don't crash the whole process, just log and continue (or switch to fake if implemented)
                     # For now, we skip this batch to allow others to proceed if possible, 
@@ -99,11 +99,11 @@ class VectorService:
                     logger.error("Stopping upload due to persistent errors.")
                     break
             
-            with open("backend_debug.log", "a") as f:
+            with open("backend_debug.log", "a", encoding="utf-8") as f:
                 f.write(f"STORE FINISHED: Upload process completed (check for errors)\n")
                 
         except Exception as e:
-             with open("backend_debug.log", "a") as f:
+             with open("backend_debug.log", "a", encoding="utf-8") as f:
                 f.write(f"STORE EXCEPTION: {str(e)}\n")
              logger.error(f"Error storing documents in Pinecone: {e}")
 
@@ -112,7 +112,7 @@ class VectorService:
             return [Document(page_content="Mock content: Vector DB not configured.", metadata={})]
 
         try:
-            with open("backend_debug.log", "a") as f:
+            with open("backend_debug.log", "a", encoding="utf-8") as f:
                 f.write(f"QUERY: '{query}' in namespace '{collection_name}'\n")
 
             # Retry decorator for query
@@ -131,11 +131,11 @@ class VectorService:
             
             results = execute_query()
             
-            with open("backend_debug.log", "a") as f:
+            with open("backend_debug.log", "a", encoding="utf-8") as f:
                 f.write(f"QUERY RESULT: Found {len(results)} docs\n")
             return results
         except Exception as e:
-            with open("backend_debug.log", "a") as f:
+            with open("backend_debug.log", "a", encoding="utf-8") as f:
                 f.write(f"QUERY EXCEPTION: {str(e)}\n")
             logger.error(f"Error querying Pinecone: {e}")
             return []
@@ -151,11 +151,11 @@ class VectorService:
             index = self.pc.Index(self.index_name)
             index.delete(delete_all=True, namespace=session_id)
             logger.info(f"Deleted session namespace: {session_id}")
-            with open("backend_debug.log", "a") as f:
+            with open("backend_debug.log", "a", encoding="utf-8") as f:
                 f.write(f"CLEANUP: Deleted namespace {session_id}\n")
         except Exception as e:
             logger.error(f"Error deleting session {session_id}: {e}")
-            with open("backend_debug.log", "a") as f:
+            with open("backend_debug.log", "a", encoding="utf-8") as f:
                 f.write(f"CLEANUP ERROR: {str(e)}\n")
 
 vector_service = VectorService()

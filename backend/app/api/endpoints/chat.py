@@ -48,7 +48,7 @@ async def chat_with_node(request: ChatRequest):
         filtered_docs = [d for d in docs if is_useful_content(d.page_content)]
         
         # Log what we found for debugging
-        with open("backend_debug.log", "a") as f:
+        with open("backend_debug.log", "a", encoding="utf-8") as f:
             f.write(f"\n--- CHAT DEBUG: {request.node_label} ---\n")
             f.write(f"Raw Docs: {len(docs)}, Filtered: {len(filtered_docs)}\n")
             for i, d in enumerate(filtered_docs[:5]):
@@ -80,7 +80,10 @@ async def chat_with_node(request: ChatRequest):
                 1. **Ignore Irrelevant Text:** If the context contains Table of Contents lines, Index entries, or unrelated headers, IGNORE them completely.
                 2. **Focus on Definitions & Mechanics:** Explain WHAT the concept is, HOW it works, and WHY it matters.
                 3. **Use Examples:** If the text provides examples, include them.
-                4. **Structure:** Use bullet points or short paragraphs for readability.
+                4. **Structure:** 
+                   - Use bullet points for lists.
+                   - **Use Markdown Tables** for comparisons (e.g., "A vs B") or structured data.
+                   - Use short paragraphs for readability.
                 5. **Honesty:** If the provided context does NOT contain the explanation (only mentions the topic name), say: "I found this topic in the Table of Contents, but I need to read the specific chapter to explain it. Please try uploading the specific chapter pages."
                 
                 Context from Textbook:
@@ -91,32 +94,72 @@ async def chat_with_node(request: ChatRequest):
             # Handle various response formats (String, List, or Dict/JSON string)
             raw_content = response.content
             
+            # Log the raw response for debugging
+            with open("backend_debug.log", "a", encoding="utf-8") as f:
+                f.write(f"CHAT LLM RESPONSE: {raw_content}\n")
+
             answer = ""
             if isinstance(raw_content, str):
                 clean_content = raw_content.strip()
-                # Check if it's a stringified dict (common with some LangChain/Google adapters)
-                if clean_content.startswith("{") and "'text':" in clean_content:
-                    try:
-                        import ast
-                        parsed = ast.literal_eval(clean_content)
-                        if isinstance(parsed, dict) and "text" in parsed:
-                            answer = parsed["text"]
-                        else:
-                            answer = clean_content
-                    except Exception as e:
-                        print(f"DEBUG: ast.literal_eval failed: {e}")
-                        # Regex fallback
-                        import re
-                        # Look for 'text': '...' pattern, handling escaped quotes
-                        match = re.search(r"'text':\s*'(.*?)'(?:,|}|\n)", clean_content, re.DOTALL)
-                        if match:
-                            answer = match.group(1)
-                            # Unescape common escapes
-                            answer = answer.replace("\\n", "\n").replace("\\'", "'").replace('\\"', '"')
-                        else:
-                            answer = clean_content
+                
+                # ULTIMATE ROBUST PARSER
+                # We want to find the content associated with the 'text' key, 
+                # regardless of how the dictionary is formatted or if it's valid JSON.
+                
+                # 1. Find the start of the text content
+                # Look for 'text': ' OR "text": " OR 'text': " OR "text": '
+                # We use a regex to find the starting position of the VALUE
+                import re
+                start_match = re.search(r"['\"]text['\"]\s*:\s*(['\"])", clean_content)
+                
+                if start_match:
+                    quote_char = start_match.group(1) # The quote used to start the string (' or ")
+                    start_index = start_match.end()
+                    
+                    # 2. Find the end of the text content
+                    # We look for the LAST occurrence of the quote_char followed by a comma or closing brace
+                    # BUT we must be careful about escaped quotes inside the text.
+                    # Since we can't easily regex for "unescaped quote", we'll use a simpler heuristic:
+                    # The text likely ends before the 'extras' field or at the very end of the string.
+                    
+                    remaining = clean_content[start_index:]
+                    
+                    # Check for 'extras' field which usually follows
+                    extras_marker = f"{quote_char}, 'extras':"
+                    extras_marker_2 = f'{quote_char}, "extras":'
+                    
+                    if extras_marker in remaining:
+                        extracted = remaining.split(extras_marker)[0]
+                    elif extras_marker_2 in remaining:
+                        extracted = remaining.split(extras_marker_2)[0]
+                    else:
+                        # If no extras, look for the last quote_char + closing brace
+                        # We assume the text goes until the end of the structure
+                        # We strip from the right side until we hit the quote_char
+                        extracted = remaining.rstrip("}").rstrip()
+                        if extracted.endswith(quote_char):
+                            extracted = extracted[:-1]
+                            
+                    answer = extracted
+                    # Unescape common escapes
+                    answer = answer.replace("\\n", "\n").replace("\\'", "'").replace('\\"', '"')
                 else:
-                    answer = clean_content
+                    # If we can't find the 'text' key, assume the whole string is the answer
+                    # (unless it looks like a dict wrapper that we missed)
+                    if clean_content.startswith("{") and clean_content.endswith("}"):
+                         # Try AST one last time just in case
+                        try:
+                            import ast
+                            parsed = ast.literal_eval(clean_content)
+                            if isinstance(parsed, dict) and "text" in parsed:
+                                answer = parsed["text"]
+                            else:
+                                answer = clean_content
+                        except:
+                            answer = clean_content
+                    else:
+                        answer = clean_content
+
             elif isinstance(raw_content, list):
                 answer = "".join([str(item) for item in raw_content])
             elif isinstance(raw_content, dict):
@@ -139,6 +182,6 @@ async def chat_with_node(request: ChatRequest):
         import traceback
         error_msg = f"Chat Error: {str(e)}\n{traceback.format_exc()}"
         print(error_msg)
-        with open("backend_debug.log", "a") as f:
+        with open("backend_debug.log", "a", encoding="utf-8") as f:
             f.write(error_msg + "\n")
         raise HTTPException(status_code=500, detail=str(e))

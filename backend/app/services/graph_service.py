@@ -211,36 +211,52 @@ class GraphService:
             # 1. Create a smart digest of the book
             safe_text = self._create_book_digest(text)
             
-            # 2. Generate Graph
+            # 2. Generate Graph with Retries for Empty Responses
             logger.info(f"Generating graph with LLM using digest of length {len(safe_text)}...")
             
-            # Get raw response first
-            response = await self.chain.ainvoke({"text": safe_text})
+            max_retries = 3
+            response_content = ""
             
-            # Handle various response formats (String, List, or Dict/JSON string)
-            raw_content = response.content if hasattr(response, 'content') else str(response)
-            
-            if isinstance(raw_content, str):
-                # Check if it's a stringified dict (common with some LangChain/Google adapters)
-                if raw_content.strip().startswith("{") and "'text':" in raw_content:
-                    try:
-                        import ast
-                        parsed = ast.literal_eval(raw_content)
-                        response_content = parsed.get("text", raw_content)
-                    except:
-                        response_content = raw_content
-                else:
-                    response_content = raw_content
-            elif isinstance(raw_content, list):
-                response_content = "".join([str(item) for item in raw_content])
-            elif isinstance(raw_content, dict):
-                response_content = raw_content.get("text", str(raw_content))
-            else:
-                response_content = str(raw_content)
-            
-            # Log the raw response for debugging
-            with open("backend_debug.log", "a") as f:
-                f.write(f"LLM RESPONSE: {response_content[:500]}...\n")
+            for attempt in range(max_retries):
+                try:
+                    # Get raw response first
+                    response = await self.chain.ainvoke({"text": safe_text})
+                    
+                    # Handle various response formats (String, List, or Dict/JSON string)
+                    raw_content = response.content if hasattr(response, 'content') else str(response)
+                    
+                    if isinstance(raw_content, str):
+                        # Check if it's a stringified dict (common with some LangChain/Google adapters)
+                        if raw_content.strip().startswith("{") and "'text':" in raw_content:
+                            try:
+                                import ast
+                                parsed = ast.literal_eval(raw_content)
+                                response_content = parsed.get("text", raw_content)
+                            except:
+                                response_content = raw_content
+                        else:
+                            response_content = raw_content
+                    elif isinstance(raw_content, list):
+                        response_content = "".join([str(item) for item in raw_content])
+                    elif isinstance(raw_content, dict):
+                        response_content = raw_content.get("text", str(raw_content))
+                    else:
+                        response_content = str(raw_content)
+                    
+                    # Log the raw response for debugging
+                    with open("backend_debug.log", "a", encoding="utf-8") as f:
+                        f.write(f"LLM RESPONSE (Attempt {attempt+1}): {response_content[:500]}...\n")
+
+                    # If valid response, break loop
+                    if response_content and response_content.strip():
+                        break
+                    
+                    logger.warning(f"Attempt {attempt+1}: LLM returned empty response. Retrying...")
+                    
+                except Exception as e:
+                    logger.error(f"Attempt {attempt+1} failed: {e}")
+                    if attempt == max_retries - 1:
+                        raise e
 
             # Parse JSON safely
             if not response_content or not response_content.strip():

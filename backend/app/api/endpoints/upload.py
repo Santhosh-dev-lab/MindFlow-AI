@@ -22,22 +22,22 @@ logger = logging.getLogger(__name__)
 def process_embeddings(text: str, source: str, session_id: str):
     """Helper function to run embedding generation in background"""
     try:
-        with open("backend_debug.log", "a") as f:
+        with open("backend_debug.log", "a", encoding="utf-8") as f:
             f.write(f"BG TASK START: Processing embeddings for {source} in session {session_id}\n")
             
         chunks = pdf_service.create_chunks(text, source)
         
-        with open("backend_debug.log", "a") as f:
+        with open("backend_debug.log", "a", encoding="utf-8") as f:
             f.write(f"BG TASK CHUNKS: Created {len(chunks)} chunks\n")
             
         vector_service.store_documents(chunks, collection_name=session_id)
         
-        with open("backend_debug.log", "a") as f:
+        with open("backend_debug.log", "a", encoding="utf-8") as f:
             f.write(f"BG TASK SUCCESS: Finished processing {source}\n")
             
         print(f"Successfully indexed {len(chunks)} chunks for {source} in collection {session_id}")
     except Exception as e:
-        with open("backend_debug.log", "a") as f:
+        with open("backend_debug.log", "a", encoding="utf-8") as f:
             f.write(f"BG TASK ERROR: {str(e)}\n")
         logger.error(f"Error in background embedding processing: {str(e)}", exc_info=True)
 
@@ -45,6 +45,15 @@ def process_embeddings(text: str, source: str, session_id: str):
 async def upload_pdf(background_tasks: BackgroundTasks, file: UploadFile = File(...)):
     if not file.filename.lower().endswith('.pdf'):
         raise HTTPException(status_code=400, detail="Only PDF files are allowed")
+
+    # Enforce 15MB Limit (Research Papers / Notes focus)
+    MAX_FILE_SIZE = 15 * 1024 * 1024 # 15MB
+    file.file.seek(0, 2)
+    file_size = file.file.tell()
+    file.file.seek(0)
+    
+    if file_size > MAX_FILE_SIZE:
+        raise HTTPException(status_code=400, detail="File too large. Please upload research papers or notes under 15MB.")
 
     try:
         # Generate a unique session ID (optional, but good practice)

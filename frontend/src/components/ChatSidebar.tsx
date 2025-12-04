@@ -101,6 +101,12 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({ isOpen, onClose, activ
                                                 li: ({ node, ...props }) => <li className="mb-1" {...props} />,
                                                 code: ({ node, ...props }) => <code className="bg-black/30 rounded px-1 py-0.5" {...props} />,
                                                 pre: ({ node, ...props }) => <pre className="bg-black/30 rounded p-2 mb-2 overflow-x-auto" {...props} />,
+                                                table: ({ node, ...props }) => <table className="w-full border-collapse border border-gray-700 mb-4 rounded-lg overflow-hidden text-sm" {...props} />,
+                                                thead: ({ node, ...props }) => <thead className="bg-slate-900/50" {...props} />,
+                                                tbody: ({ node, ...props }) => <tbody className="bg-slate-800/30" {...props} />,
+                                                tr: ({ node, ...props }) => <tr className="border-b border-gray-700 last:border-none" {...props} />,
+                                                th: ({ node, ...props }) => <th className="border-r border-gray-700 last:border-none px-4 py-2 text-left font-semibold text-gray-200" {...props} />,
+                                                td: ({ node, ...props }) => <td className="border-r border-gray-700 last:border-none px-4 py-2 text-gray-300" {...props} />,
                                             }}
                                         >
                                             {msg.content}
