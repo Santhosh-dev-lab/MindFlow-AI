@@ -34,3 +34,7 @@ export const sendChat = async (sessionId: string, nodeLabel: string, message: st
     });
     return response.data.response;
 };
+
+export const cleanupSession = async (sessionId: string): Promise<void> => {
+    await axios.delete(`${API_URL}/cleanup/${sessionId}`);
+};

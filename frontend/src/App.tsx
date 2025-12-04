@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { UploadZone } from './components/UploadZone';
 import { MindMapCanvas } from './components/MindMapCanvas';
 import { ChatSidebar } from './components/ChatSidebar';
-import { uploadPDF, sendChat, UploadResponse } from './services/api';
+import { uploadPDF, sendChat, cleanupSession, UploadResponse } from './services/api';
 import { Node, Edge } from 'reactflow';
 
 function App() {
@@ -14,6 +14,16 @@ function App() {
     const handleUpload = async (file: File) => {
         setIsUploading(true);
         try {
+            // Cleanup previous session if exists
+            if (uploadData?.session_id) {
+                try {
+                    await cleanupSession(uploadData.session_id);
+                    console.log("Cleaned up previous session:", uploadData.session_id);
+                } catch (e) {
+                    console.warn("Failed to cleanup previous session", e);
+                }
+            }
+
             const data = await uploadPDF(file);
             setUploadData(data);
         } catch (error) {

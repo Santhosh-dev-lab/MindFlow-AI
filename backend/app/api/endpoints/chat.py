@@ -13,39 +13,132 @@ class ChatRequest(BaseModel):
 @router.post("/chat")
 async def chat_with_node(request: ChatRequest):
     try:
-        # 1. Retrieve Context
+        # 1. Retrieve Context (Deep Search)
         # We search for the specific node label + the user message to get relevant chunks
-        query = f"{request.node_label}: {request.message}"
+        # QUERY EXPANSION: Add keywords to find *content* not just headers
+        query = f"{request.node_label} {request.message} explanation definition details theory mechanism"
         print(f"DEBUG: Chat Request - Session: {request.session_id}, Query: {query}")
         
-        docs = vector_service.query_similar(query, collection_name=request.session_id)
-        print(f"DEBUG: Found {len(docs)} documents")
-        if docs:
-            print(f"DEBUG: First doc preview: {docs[0].page_content[:100]}...")
+        # Fetch MORE chunks (k=100) so we can filter out the bad ones (ToC, Index)
+        docs = vector_service.query_similar(query, collection_name=request.session_id, k=100)
+        print(f"DEBUG: Found {len(docs)} raw documents")
         
-        context_text = "\n\n".join([d.page_content for d in docs])
+        # Check if we found ANYTHING. If not, the session might be invalid/expired.
+        if not docs or (len(docs) == 1 and "Vector DB not configured" in docs[0].page_content):
+            return {
+                "response": "⚠️ **Session Expired or Not Found.**\n\nI cannot find the book content in my memory. This usually happens if the server was restarted or the session timed out.\n\n**Please Refresh the Page and Re-upload the PDF** to start a fresh session.",
+                "context_used": []
+            }
         
-        # 2. Generate Answer
-        # We can reuse the graph_service.llm or create a new method for chat
+        # Smart Filter: Remove Table of Contents and Index chunks
+        def is_useful_content(text: str) -> bool:
+            text_lower = text.lower()
+            # 1. Reject if explicitly "Table of Contents" or "Index"
+            if "table of contents" in text_lower[:100] or "index" in text_lower[:50]:
+                return False
+            # 2. Reject if it has many dot leaders (e.g. "Chapter 1 ...... 5")
+            import re
+            if len(re.findall(r'\.{4,}\s*\d+', text)) > 3:
+                return False
+            # 3. Reject short chunks (likely just headers or artifacts)
+            if len(text) < 100:
+                return False
+            return True
+
+        filtered_docs = [d for d in docs if is_useful_content(d.page_content)]
+        
+        # Log what we found for debugging
+        with open("backend_debug.log", "a") as f:
+            f.write(f"\n--- CHAT DEBUG: {request.node_label} ---\n")
+            f.write(f"Raw Docs: {len(docs)}, Filtered: {len(filtered_docs)}\n")
+            for i, d in enumerate(filtered_docs[:5]):
+                f.write(f"Doc {i}: {d.page_content[:100].replace(chr(10), ' ')}...\n")
+
+        # Fallback: If we filtered everything (rare), keep the top 5 original docs
+        if not filtered_docs:
+            print("DEBUG: All docs filtered as ToC! Reverting to top 5 raw docs.")
+            filtered_docs = docs[:5]
+        else:
+            print(f"DEBUG: Filtered down to {len(filtered_docs)} useful content chunks")
+            # Keep top 10 most relevant AFTER filtering (increased from 5)
+            filtered_docs = filtered_docs[:10]
+
+        context_text = "\n\n".join([d.page_content for d in filtered_docs])
+        
+        # 2. Generate Answer (Teacher Persona)
         if graph_service.llm:
             from langchain_core.messages import HumanMessage, SystemMessage
             
             messages = [
-                SystemMessage(content=f"You are a helpful assistant. Answer the user's question based ONLY on the following context:\n\n{context_text}"),
-                HumanMessage(content=request.message)
+                SystemMessage(content=f"""You are an expert Professor and Tutor.
+                The user is asking about a specific topic from a textbook.
+                
+                YOUR GOAL:
+                Provide a **comprehensive, deep-dive explanation** of the topic based on the provided context.
+                
+                RULES:
+                1. **Ignore Irrelevant Text:** If the context contains Table of Contents lines, Index entries, or unrelated headers, IGNORE them completely.
+                2. **Focus on Definitions & Mechanics:** Explain WHAT the concept is, HOW it works, and WHY it matters.
+                3. **Use Examples:** If the text provides examples, include them.
+                4. **Structure:** Use bullet points or short paragraphs for readability.
+                5. **Honesty:** If the provided context does NOT contain the explanation (only mentions the topic name), say: "I found this topic in the Table of Contents, but I need to read the specific chapter to explain it. Please try uploading the specific chapter pages."
+                
+                Context from Textbook:
+                {context_text}"""),
+                HumanMessage(content=f"Explain this topic: {request.node_label}. User Question: {request.message}")
             ]
             response = await graph_service.llm.ainvoke(messages)
-            if isinstance(response.content, list):
-                answer = "".join([str(item) for item in response.content])
+            # Handle various response formats (String, List, or Dict/JSON string)
+            raw_content = response.content
+            
+            answer = ""
+            if isinstance(raw_content, str):
+                clean_content = raw_content.strip()
+                # Check if it's a stringified dict (common with some LangChain/Google adapters)
+                if clean_content.startswith("{") and "'text':" in clean_content:
+                    try:
+                        import ast
+                        parsed = ast.literal_eval(clean_content)
+                        if isinstance(parsed, dict) and "text" in parsed:
+                            answer = parsed["text"]
+                        else:
+                            answer = clean_content
+                    except Exception as e:
+                        print(f"DEBUG: ast.literal_eval failed: {e}")
+                        # Regex fallback
+                        import re
+                        # Look for 'text': '...' pattern, handling escaped quotes
+                        match = re.search(r"'text':\s*'(.*?)'(?:,|}|\n)", clean_content, re.DOTALL)
+                        if match:
+                            answer = match.group(1)
+                            # Unescape common escapes
+                            answer = answer.replace("\\n", "\n").replace("\\'", "'").replace('\\"', '"')
+                        else:
+                            answer = clean_content
+                else:
+                    answer = clean_content
+            elif isinstance(raw_content, list):
+                answer = "".join([str(item) for item in raw_content])
+            elif isinstance(raw_content, dict):
+                answer = raw_content.get("text", str(raw_content))
             else:
-                answer = str(response.content)
+                answer = str(raw_content)
+            
+            # Final cleanup of any lingering string representation artifacts
+            if answer.startswith("('") and answer.endswith("')"):
+                 answer = answer[2:-2]
         else:
             answer = "LLM not configured. Mock answer based on context: " + context_text[:100] + "..."
 
         return {
             "response": answer,
-            "context_used": [d.page_content[:50] + "..." for d in docs]
+            "context_used": [d.page_content[:50] + "..." for d in filtered_docs]
         }
         
     except Exception as e:
+        import traceback
+        error_msg = f"Chat Error: {str(e)}\n{traceback.format_exc()}"
+        print(error_msg)
+        with open("backend_debug.log", "a") as f:
+            f.write(error_msg + "\n")
         raise HTTPException(status_code=500, detail=str(e))

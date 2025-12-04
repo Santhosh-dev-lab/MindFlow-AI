@@ -1,6 +1,9 @@
 from fastapi import APIRouter, UploadFile, File, HTTPException, BackgroundTasks
 from app.services.pdf_service import pdf_service
 from app.services.vector_service import vector_service
+import logging
+
+logger = logging.getLogger(__name__)
 from app.services.graph_service import graph_service
 import os
 import logging

@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     
     # Vector DB Configuration
     CHROMA_PERSIST_DIRECTORY: str = "./data/chroma"
+    PINECONE_API_KEY: str = ""
+    PINECONE_INDEX_NAME: str = "mindflow"
 
     class Config:
         env_file = ".env"

@@ -61,22 +61,45 @@ class GraphService:
     def _parse_json_safely(self, text: str) -> dict:
         """
         Robustly parses JSON from LLM output, handling markdown code blocks and extra text.
+        Also handles cases where the output is a stringified Python dictionary.
         """
+        text = text.strip()
+        
+        # 0. Handle Stringified Python Dict (fallback if extraction failed earlier)
+        if text.startswith("{") and "'type': 'text'" in text:
+            try:
+                import ast
+                parsed = ast.literal_eval(text)
+                if isinstance(parsed, dict) and "text" in parsed:
+                    text = parsed["text"]
+            except Exception as e:
+                logger.warning(f"Failed to ast.parse stringified dict: {e}")
+                # Regex fallback for when ast fails (e.g. unescaped quotes)
+                import re
+                match = re.search(r"'text':\s*'(.*?)'}", text, re.DOTALL)
+                if match:
+                    text = match.group(1)
+                    # Unescape newlines if regex didn't do it
+                    text = text.replace("\\n", "\n").replace("\\'", "'")
+
         try:
             # 1. Strip markdown code blocks
-            clean_text = text.strip()
-            if "```json" in clean_text:
-                clean_text = clean_text.split("```json")[1].split("```")[0]
-            elif "```" in clean_text:
-                clean_text = clean_text.split("```")[1].split("```")[0]
+            if "```json" in text:
+                text = text.split("```json")[1].split("```")[0]
+            elif "```" in text:
+                text = text.split("```")[1].split("```")[0]
             
-            # 2. Parse JSON
-            return json.loads(clean_text)
+            # 2. Strip C-style comments (// ...) which LLMs often add
+            import re
+            text = re.sub(r'//.*', '', text)
+            
+            # 3. Parse JSON
+            return json.loads(text)
         except json.JSONDecodeError as e:
             logger.error(f"JSON Parse Error: {e}. Text: {text[:500]}...")
             raise e
 
-    def _create_book_digest(self, text: str, target_chars: int = 120000) -> str:
+    def _create_book_digest(self, text: str, target_chars: int = 40000) -> str:
         """
         Creates a representative digest of a large book to fit within API limits 
         while preserving the structure (ToC, Intro, Chapters, Index).
@@ -87,12 +110,12 @@ class GraphService:
         
         logger.info(f"Creating digest for large text ({total_len} chars). Target: {target_chars}")
         
-        # 1. Head (First 15% or 40k chars): Capture ToC, Intro, Chapter 1
-        head_limit = 40000
+        # 1. Head (First 15% or 15k chars): Capture ToC, Intro, Chapter 1
+        head_limit = 15000
         digest = [text[:head_limit]]
         
-        # 2. Tail (Last 5% or 20k chars): Capture Index, Conclusion
-        tail_limit = 20000
+        # 2. Tail (Last 5% or 5k chars): Capture Index, Conclusion
+        tail_limit = 5000
         digest.append(f"\n... [SKIPPED {total_len - head_limit - tail_limit} CHARS] ...\n")
         digest.append(text[-tail_limit:])
         
@@ -194,10 +217,39 @@ class GraphService:
             # Get raw response first
             response = await self.chain.ainvoke({"text": safe_text})
             
-            # Handle both string and object responses (LangChain behavior varies)
-            response_content = response.content if hasattr(response, 'content') else str(response)
+            # Handle various response formats (String, List, or Dict/JSON string)
+            raw_content = response.content if hasattr(response, 'content') else str(response)
             
+            if isinstance(raw_content, str):
+                # Check if it's a stringified dict (common with some LangChain/Google adapters)
+                if raw_content.strip().startswith("{") and "'text':" in raw_content:
+                    try:
+                        import ast
+                        parsed = ast.literal_eval(raw_content)
+                        response_content = parsed.get("text", raw_content)
+                    except:
+                        response_content = raw_content
+                else:
+                    response_content = raw_content
+            elif isinstance(raw_content, list):
+                response_content = "".join([str(item) for item in raw_content])
+            elif isinstance(raw_content, dict):
+                response_content = raw_content.get("text", str(raw_content))
+            else:
+                response_content = str(raw_content)
+            
+            # Log the raw response for debugging
+            with open("backend_debug.log", "a") as f:
+                f.write(f"LLM RESPONSE: {response_content[:500]}...\n")
+
             # Parse JSON safely
+            if not response_content or not response_content.strip():
+                logger.error("LLM returned empty response")
+                return {
+                    "nodes": [{"id": "error", "label": "Error: Empty Response from AI", "type": "root"}],
+                    "edges": []
+                }
+
             result = self._parse_json_safely(response_content)
             
             # 3. Repair & Validate Graph (Self-Healing)
@@ -209,6 +261,12 @@ class GraphService:
         except ResourceExhausted as e:
             logger.error("Quota exceeded (429). Retrying...")
             raise e 
+        except json.JSONDecodeError as e:
+            logger.error(f"JSON Parse Error: {e}")
+            return {
+                "nodes": [{"id": "error", "label": "Error: Invalid JSON from AI", "type": "root"}],
+                "edges": []
+            }
         except Exception as e:
             logger.error(f"Error generating graph: {e}")
             return {

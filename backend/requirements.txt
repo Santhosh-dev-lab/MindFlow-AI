@@ -7,9 +7,14 @@ langchain
 langchain-google-genai
 langchain-community
 chromadb
-pypdf
+pymupdf
 python-dotenv
 httpx
 tiktoken
 langchain-huggingface
 sentence-transformers
+tenacity
+pinecone
+langchain-pinecone
+sentence-transformers
+langchain-huggingface
