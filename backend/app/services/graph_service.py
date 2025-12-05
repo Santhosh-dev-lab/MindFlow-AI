@@ -1,9 +1,7 @@
 import os
 import json
 import logging
-from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_core.prompts import PromptTemplate
-from langchain_core.output_parsers import JsonOutputParser
+
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 from google.api_core.exceptions import ResourceExhausted
 
@@ -220,7 +218,8 @@ class GraphService:
             for attempt in range(max_retries):
                 try:
                     # Get raw response first
-                    response = await self.chain.ainvoke({"text": safe_text})
+                    chain = self._get_chain()
+                    response = await chain.ainvoke({"text": safe_text})
                     
                     # Handle various response formats (String, List, or Dict/JSON string)
                     raw_content = response.content if hasattr(response, 'content') else str(response)
