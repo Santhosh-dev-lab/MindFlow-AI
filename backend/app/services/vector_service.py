@@ -18,38 +18,43 @@ logger = logging.getLogger(__name__)
 
 class VectorService:
     def __init__(self):
+        self.embeddings = None
+        self.pc = None
+        
+        # Initialize Pinecone immediately (it's fast)
         try:
-            # Use Local Embeddings (HuggingFace) - "Lite" Model for Free Tier
-            # This runs ON THE SERVER (Self-Contained) and has NO Rate Limits.
-            from langchain_huggingface import HuggingFaceEmbeddings
-            
-            logger.info("Loading local embedding model: all-MiniLM-L6-v2...")
-            self.embeddings = HuggingFaceEmbeddings(
-                model_name="sentence-transformers/all-MiniLM-L6-v2"
-            )
-            logger.info("Local embedding model loaded successfully.")
-            
-            # Initialize Pinecone
             if settings.PINECONE_API_KEY:
                 self.pc = Pinecone(api_key=settings.PINECONE_API_KEY)
                 self.index_name = settings.PINECONE_INDEX_NAME
             else:
                 logger.warning("Pinecone API Key not found. Vector storage will fail.")
-                self.pc = None
-
         except Exception as e:
-             with open("backend_debug.log", "a", encoding="utf-8") as f:
-                f.write(f"INIT EXCEPTION: {str(e)}\n")
-             logger.error(f"Error initializing VectorService: {e}")
-             self.embeddings = None
-             self.pc = None
+            logger.error(f"Error initializing Pinecone: {e}")
+
+    def get_embeddings(self):
+        """Lazy load embeddings to prevent startup timeouts"""
+        if not self.embeddings:
+            try:
+                logger.info("Lazy loading local embedding model: all-MiniLM-L6-v2...")
+                from langchain_huggingface import HuggingFaceEmbeddings
+                self.embeddings = HuggingFaceEmbeddings(
+                    model_name="sentence-transformers/all-MiniLM-L6-v2"
+                )
+                logger.info("Local embedding model loaded successfully.")
+            except Exception as e:
+                logger.error(f"Error lazy loading embeddings: {e}")
+                raise e
+        return self.embeddings
 
     def store_documents(self, documents: List[Document], collection_name: str):
         """
         Stores documents in Pinecone using 'collection_name' as the NAMESPACE.
         This allows us to easily delete the entire session later.
         """
-        if not self.pc or not self.embeddings:
+        # Ensure embeddings are loaded
+        embeddings = self.get_embeddings()
+        
+        if not self.pc or not embeddings:
             logger.error("Vector store not configured.")
             return
 
@@ -69,7 +74,7 @@ class VectorService:
             def upload_batch(batch_docs):
                 PineconeVectorStore.from_documents(
                     documents=batch_docs,
-                    embedding=self.embeddings,
+                    embedding=embeddings,
                     index_name=self.index_name,
                     namespace=collection_name
                 )
@@ -108,7 +113,10 @@ class VectorService:
              logger.error(f"Error storing documents in Pinecone: {e}")
 
     def query_similar(self, query: str, collection_name: str, k: int = 3) -> List[Document]:
-        if not self.pc or not self.embeddings:
+        # Ensure embeddings are loaded
+        embeddings = self.get_embeddings()
+        
+        if not self.pc or not embeddings:
             return [Document(page_content="Mock content: Vector DB not configured.", metadata={})]
 
         try:
@@ -124,7 +132,7 @@ class VectorService:
             def execute_query():
                 vectorstore = PineconeVectorStore(
                     index_name=self.index_name,
-                    embedding=self.embeddings,
+                    embedding=embeddings,
                     namespace=collection_name
                 )
                 return vectorstore.similarity_search(query, k=k)
