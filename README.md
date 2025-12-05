@@ -38,36 +38,7 @@ I chose a "Serverless & Local-First" architecture to maximize performance while 
 
 ---
 
-## 📦 Deployment Guide
 
-### Prerequisites
--   GitHub Account
--   [Render](https://render.com/) Account
--   [Vercel](https://vercel.com/) Account
--   Google AI Studio Key
--   Pinecone API Key
-
-### 1. Backend Deployment (Render)
-1.  Fork/Clone this repo.
-2.  Log in to Render and click **New +** -> **Web Service**.
-3.  Connect your repo and select the `backend` directory.
-4.  **Build Command**: `pip install -r requirements.txt`
-5.  **Start Command**: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-6.  Add Environment Variables:
-    -   `GOOGLE_API_KEY`: Your Gemini Key.
-    -   `PINECONE_API_KEY`: Your Pinecone Key.
-    -   `PINECONE_INDEX_NAME`: `mindflow`
-7.  Deploy! Copy your backend URL (e.g., `https://mindflow-backend.onrender.com`).
-
-### 2. Frontend Deployment (Vercel)
-1.  Log in to Vercel and click **Add New** -> **Project**.
-2.  Import the same repo and select the `frontend` directory.
-3.  **Framework Preset**: Vite.
-4.  Add Environment Variable:
-    -   `VITE_API_URL`: Paste your Render Backend URL here.
-5.  Deploy!
-
----
 
 ## 🏃‍♂️ Running Locally
 
