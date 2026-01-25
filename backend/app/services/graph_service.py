@@ -4,6 +4,9 @@ import logging
 
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 from google.api_core.exceptions import ResourceExhausted
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_core.output_parsers import JsonOutputParser
+from langchain_core.prompts import PromptTemplate
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -218,7 +221,7 @@ class GraphService:
             for attempt in range(max_retries):
                 try:
                     # Get raw response first
-                    chain = self._get_chain()
+                    chain = self.chain
                     response = await chain.ainvoke({"text": safe_text})
                     
                     # Handle various response formats (String, List, or Dict/JSON string)
@@ -266,6 +269,26 @@ class GraphService:
                 }
 
             result = self._parse_json_safely(response_content)
+
+            # Defensive Check: Handle if LLM returns a LIST of nodes instead of a dict
+            if isinstance(result, list):
+                if len(result) > 0 and isinstance(result[0], dict):
+                     # Case: [{"nodes": [...], "edges": [...]}] (List containing the graph object)
+                     if "nodes" in result[0]:
+                         result = result[0]
+                     # Case: [{"id": "...", ...}, ...] (List of nodes)
+                     elif "id" in result[0]:
+                         logger.warning("LLM returned a list of nodes. Attempting to repair.")
+                         result = {"nodes": result, "edges": []}
+                     else:
+                         logger.warning(f"LLM returned an unrecognized list format: {str(result)[:100]}...")
+                         result = {"nodes": [], "edges": []}
+                else:
+                    logger.warning(f"LLM returned an empty or invalid list: {str(result)[:100]}")
+                    result = {"nodes": [], "edges": []}
+            elif not isinstance(result, dict):
+                 logger.warning(f"LLM returned unexpected type {type(result)}: {str(result)[:100]}")
+                 result = {"nodes": [], "edges": []}
             
             # 3. Repair & Validate Graph (Self-Healing)
             # This ensures we never get disconnected "islands"
