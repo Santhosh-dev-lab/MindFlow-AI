@@ -132,7 +132,7 @@ export function Navbar({ filename }: NavbarProps) {
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: -20, scale: 0.95 }}
                         transition={{ duration: 0.2 }}
-                        className="absolute top-24 left-4 right-4 bg-[#0a0a0a]/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/10 p-4 md:hidden z-40"
+                        className="absolute top-24 left-4 right-4 bg-[#0a0a0a]/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/10 p-4 md:hidden z-40 pointer-events-auto"
                     >
                         {/* Mobile Links */}
                         <div className="flex flex-col gap-2 text-gray-400">
