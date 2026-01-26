@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Search, ChevronDown, Github, Menu, Command, Brain, Layout } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Search, ChevronDown, Github, Menu, Command, Brain, Layout, LogOut, User as UserIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useAuth } from '../context/AuthContext';
 
 interface NavbarProps {
     filename?: string;
@@ -10,6 +11,13 @@ interface NavbarProps {
 export function Navbar({ filename }: NavbarProps) {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
+    const { user, signOut } = useAuth();
+    const navigate = useNavigate();
+
+    const handleSignOut = async () => {
+        await signOut();
+        navigate('/');
+    };
 
     return (
         <nav className="fixed top-0 left-0 right-0 z-50 flex justify-center p-6 pointer-events-none">
@@ -102,11 +110,27 @@ export function Navbar({ filename }: NavbarProps) {
                             <span className="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-pulse"></span>
                             {filename}
                         </div>
+                    ) : user ? (
+                        <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center text-white text-xs font-bold ring-2 ring-white/10">
+                                {user.email?.charAt(0).toUpperCase()}
+                            </div>
+                            <button
+                                onClick={handleSignOut}
+                                className="hidden md:flex p-2 text-gray-400 hover:text-white hover:bg-white/10 rounded-full transition-all"
+                                title="Sign Out"
+                            >
+                                <LogOut className="w-4 h-4" />
+                            </button>
+                        </div>
                     ) : (
-                        <div className="hidden md:block">
-                            <Link to="/app">
+                        <div className="hidden md:flex items-center gap-3">
+                            <Link to="/auth" className="text-sm font-medium text-gray-300 hover:text-white transition-colors">
+                                Sign In
+                            </Link>
+                            <Link to="/auth">
                                 <button className="px-5 py-2 bg-white text-black rounded-full text-xs font-bold hover:bg-gray-200 transition-colors shadow-[0_0_20px_rgba(255,255,255,0.3)] hover:shadow-[0_0_25px_rgba(255,255,255,0.5)]">
-                                    Launch App
+                                    Get Started
                                 </button>
                             </Link>
                         </div>
@@ -145,17 +169,27 @@ export function Navbar({ filename }: NavbarProps) {
                                     <div className="text-xs text-gray-500">Visualize PDFs</div>
                                 </div>
                             </Link>
-                            <a href="#" className="px-4 py-3 hover:bg-white/5 hover:text-white rounded-xl transition-all">Docs</a>
                             <div className="h-px bg-white/10 my-2"></div>
-                            {filename ? (
-                                <div className="px-4 py-2 text-xs text-indigo-400 font-medium flex items-center gap-2">
-                                    <span className="w-1.5 h-1.5 bg-indigo-400 rounded-full"></span>
-                                    Viewing: {filename}
+
+                            {user ? (
+                                <div className="space-y-2">
+                                    <div className="px-4 py-2 flex items-center gap-3">
+                                        <div className="w-8 h-8 rounded-full bg-indigo-500 flex items-center justify-center text-white text-xs font-bold">
+                                            {user.email?.charAt(0).toUpperCase()}
+                                        </div>
+                                        <div className="text-sm text-gray-200 truncate">{user.email}</div>
+                                    </div>
+                                    <button
+                                        onClick={handleSignOut}
+                                        className="w-full text-left px-4 py-3 text-red-400 hover:bg-white/5 rounded-xl transition-all flex items-center gap-2"
+                                    >
+                                        <LogOut className="w-4 h-4" /> Sign Out
+                                    </button>
                                 </div>
                             ) : (
-                                <Link to="/app" className="w-full">
+                                <Link to="/auth" className="w-full">
                                     <button className="w-full px-4 py-3 bg-white text-black rounded-xl text-sm font-bold hover:bg-gray-200 transition-colors text-center">
-                                        Launch App
+                                        Sign In / Get Started
                                     </button>
                                 </Link>
                             )}
