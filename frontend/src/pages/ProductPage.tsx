@@ -4,7 +4,7 @@ import { MindMapCanvas } from '../components/MindMapCanvas';
 import { ChatSidebar } from '../components/ChatSidebar';
 import { uploadPDF, sendChat, cleanupSession, UploadResponse } from '../services/api';
 import { Node, Edge } from 'reactflow';
-import { Upload, Brain, MessageSquare, Share2 } from 'lucide-react';
+import { Upload } from 'lucide-react';
 import { Navbar } from '../components/Navbar';
 import { BackgroundParticles } from '../components/BackgroundParticles';
 

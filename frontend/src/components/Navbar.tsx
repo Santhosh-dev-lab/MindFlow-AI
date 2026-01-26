@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Search, ChevronDown, Github, Menu, Command } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -16,18 +17,27 @@ export function Navbar({ filename }: NavbarProps) {
                 {/* Left: Logo & Links */}
                 <div className="flex items-center gap-6">
                     {/* Logo */}
-                    <div className="flex items-center gap-3 pr-6 border-r border-white/10">
+                    <Link to="/" className="flex items-center gap-3 pr-6 border-r border-white/10">
                         <div className="w-8 h-8 bg-gradient-to-tr from-indigo-500 to-purple-500 rounded-lg flex items-center justify-center text-white font-bold text-sm shadow-lg shadow-indigo-500/20">
                             M
                         </div>
                         <span className="font-bold text-lg tracking-tight text-white/90 hidden sm:block">MindFlow</span>
                         <span className="text-[10px] text-indigo-300 bg-indigo-500/10 px-2 py-0.5 rounded-full font-medium border border-indigo-500/20">v1.2</span>
-                    </div>
+                    </Link>
 
                     {/* Desktop Links */}
                     <div className="hidden md:flex items-center gap-6 text-sm font-medium text-gray-400">
-                        <div className="flex items-center gap-1 cursor-pointer hover:text-white transition-colors group">
-                            Products <ChevronDown className="w-3 h-3 text-gray-500 group-hover:text-white group-hover:rotate-180 transition-all duration-200" />
+                        <div className="relative group">
+                            <button className="flex items-center gap-1 hover:text-white transition-colors py-2">
+                                Products <ChevronDown className="w-3 h-3 text-gray-500 group-hover:text-white group-hover:rotate-180 transition-all duration-200" />
+                            </button>
+                            {/* Simple Dropdown Hover */}
+                            <div className="absolute top-full left-0 mt-2 w-48 bg-[#0a0a0a] border border-white/10 rounded-xl shadow-xl overflow-hidden opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 transform origin-top-left z-50">
+                                <Link to="/app" className="block px-4 py-3 hover:bg-white/5 text-gray-300 hover:text-white transition-colors">
+                                    <div className="font-semibold text-sm">MindMap Generator</div>
+                                    <div className="text-xs text-gray-500">Visualize PDFs instantly</div>
+                                </Link>
+                            </div>
                         </div>
                         <a href="#" className="hover:text-white transition-colors">Docs</a>
                         <a href="#" className="hover:text-white transition-colors">Roadmap</a>
@@ -54,10 +64,18 @@ export function Navbar({ filename }: NavbarProps) {
 
                 {/* Right: Actions */}
                 <div className="flex items-center gap-3">
-                    {filename && (
+                    {filename ? (
                         <div className="hidden md:flex items-center gap-2 px-3 py-1 bg-indigo-500/10 text-indigo-300 rounded-full border border-indigo-500/20 text-xs font-semibold">
                             <span className="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-pulse"></span>
                             {filename}
+                        </div>
+                    ) : (
+                        <div className="hidden md:block">
+                            <Link to="/app">
+                                <button className="px-4 py-1.5 bg-white text-black rounded-full text-xs font-bold hover:bg-gray-200 transition-colors">
+                                    Launch App
+                                </button>
+                            </Link>
                         </div>
                     )}
 
@@ -85,17 +103,23 @@ export function Navbar({ filename }: NavbarProps) {
                     >
                         {/* Mobile Links */}
                         <div className="flex flex-col gap-2 text-gray-400">
-                            <a href="#" className="px-4 py-3 hover:bg-white/5 hover:text-white rounded-xl transition-all flex items-center justify-between group">
+                            <Link to="/app" className="px-4 py-3 hover:bg-white/5 hover:text-white rounded-xl transition-all flex items-center justify-between group">
                                 Products <ChevronDown className="w-4 h-4 -rotate-90 group-hover:rotate-0 transition-transform" />
-                            </a>
+                            </Link>
                             <a href="#" className="px-4 py-3 hover:bg-white/5 hover:text-white rounded-xl transition-all">Docs</a>
                             <a href="#" className="px-4 py-3 hover:bg-white/5 hover:text-white rounded-xl transition-all">Roadmap</a>
                             <div className="h-px bg-white/10 my-2"></div>
-                            {filename && (
+                            {filename ? (
                                 <div className="px-4 py-2 text-xs text-indigo-400 font-medium flex items-center gap-2">
                                     <span className="w-1.5 h-1.5 bg-indigo-400 rounded-full"></span>
                                     Viewing: {filename}
                                 </div>
+                            ) : (
+                                <Link to="/app" className="w-full">
+                                    <button className="w-full px-4 py-3 bg-white text-black rounded-xl text-sm font-bold hover:bg-gray-200 transition-colors text-center">
+                                        Launch App
+                                    </button>
+                                </Link>
                             )}
                         </div>
                     </motion.div>

@@ -1,21 +1,20 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Brain, MessageSquare, Share2 } from 'lucide-react';
+import { ArrowRight, Brain, Share2 } from 'lucide-react';
 import { BackgroundParticles } from '../components/BackgroundParticles';
-import { FeatureCard } from '../components/FeatureCard';
 import { Navbar } from '../components/Navbar';
 import { motion } from 'framer-motion';
 
 export function LandingPage() {
     return (
-        <div className="h-screen w-full flex flex-col relative overflow-hidden bg-background text-white">
+        <div className="min-h-screen w-full flex flex-col relative bg-background text-white overflow-x-hidden">
             <BackgroundParticles />
             <div className="absolute top-0 -left-4 w-96 h-96 bg-primary/10 rounded-full mix-blend-screen filter blur-3xl opacity-20 pointer-events-none"></div>
             <div className="absolute bottom-0 -right-4 w-96 h-96 bg-secondary/10 rounded-full mix-blend-screen filter blur-3xl opacity-20 pointer-events-none"></div>
 
             <Navbar />
 
-            <main className="flex-1 relative z-0 w-full h-full overflow-hidden flex items-center justify-center p-6 pt-20">
-                <div className="w-full max-w-7xl grid grid-cols-1 lg:grid-cols-12 gap-12 items-center h-full max-h-[800px]">
+            <main className="flex-1 relative z-0 w-full h-full flex items-center justify-center p-6 pt-24 lg:pt-20">
+                <div className="w-full max-w-7xl grid grid-cols-1 lg:grid-cols-12 gap-12 items-center lg:h-full lg:max-h-[800px]">
 
                     {/* Left Column: Hero (Span 6) */}
                     <div className="lg:col-span-6 flex flex-col justify-center space-y-8 z-10 pl-4">
