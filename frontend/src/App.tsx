@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { UploadZone } from './components/UploadZone';
+import { Navbar } from './components/Navbar';
 import { MindMapCanvas } from './components/MindMapCanvas';
 import { ChatSidebar } from './components/ChatSidebar';
 import { BackgroundParticles } from './components/BackgroundParticles';
@@ -82,24 +83,7 @@ function App() {
             <div className="absolute top-0 -left-4 w-96 h-96 bg-primary/10 rounded-full mix-blend-screen filter blur-3xl opacity-20 pointer-events-none"></div>
             <div className="absolute bottom-0 -right-4 w-96 h-96 bg-secondary/10 rounded-full mix-blend-screen filter blur-3xl opacity-20 pointer-events-none"></div>
 
-            {/* Minimal Navbar */}
-            <nav className="fixed top-0 left-0 right-0 z-50 flex justify-between items-center px-8 py-6 pointer-events-none">
-                <div className="flex items-center gap-2 pointer-events-auto">
-                    <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center shadow-lg shadow-indigo-500/20">
-                        <Brain className="w-5 h-5 text-white" />
-                    </div>
-                    <span className="font-bold text-xl tracking-tight text-white/90">MindFlow</span>
-                </div>
-
-                <div className="pointer-events-auto flex gap-4">
-                    <a href="https://github.com" target="_blank" className="p-2 rounded-full hover:bg-white/10 text-white/60 hover:text-white transition-colors">
-                        <Share2 className="w-5 h-5" />
-                    </a>
-                    <button className="bg-white text-black px-5 py-2 rounded-full text-sm font-semibold hover:bg-gray-200 transition-colors shadow-lg">
-                        {uploadData ? 'New Chat' : 'Get Started'}
-                    </button>
-                </div>
-            </nav>
+            <Navbar filename={uploadData?.filename} />
 
             {/* Main Content */}
             <main className="flex-1 relative z-0 w-full h-full overflow-hidden flex items-center justify-center p-6 pt-20">
