@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { BackgroundParticles } from '../components/BackgroundParticles';
 import { Navbar } from '../components/Navbar';
+import { Footer } from '../components/Footer';
 
 export function LandingPage() {
     return (
@@ -73,8 +74,12 @@ export function LandingPage() {
                             <Lottie
                                 animationData={booksStackAnimation}
                                 loop={true}
-                                className="w-full h-full drop-shadow-2xl"
+                                className="w-full h-full drop-shadow-2xl translate-y-[-20px]"
                             />
+                            {/* Base Glow - Intense Core */}
+                            <div className="absolute bottom-12 left-1/2 -translate-x-1/2 w-[40%] h-4 bg-indigo-400/80 rounded-[100%] blur-md -z-10"></div>
+                            {/* Base Glow - Ambience */}
+                            <div className="absolute bottom-10 left-1/2 -translate-x-1/2 w-[70%] h-12 bg-indigo-600/60 rounded-[100%] blur-2xl -z-20"></div>
                         </div>
 
                         {/* Soft Glow behind animation */}
@@ -82,6 +87,8 @@ export function LandingPage() {
                     </div>
                 </div>
             </main>
-        </div>
+
+            <Footer />
+        </div >
     );
 }
