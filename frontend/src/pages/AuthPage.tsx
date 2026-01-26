@@ -128,7 +128,7 @@ export function AuthPage() {
             </div>
 
             {/* Right Side - Visual (Dark Teal with Light Green Card) */}
-            <div className="hidden lg:flex lg:w-1/2 relative bg-[#0F3543] items-center justify-center p-12 overflow-hidden rounded-bl-[60px] rounded-tl-[60px] shadow-[-30px_0_60px_-10px_rgba(15,53,67,0.6)] z-20 ml-[-100px]">
+            <div className="hidden lg:flex lg:w-[calc(50%+50px)] relative bg-[#0F3543] items-center justify-center pl-[98px] p-12 overflow-hidden rounded-bl-[60px] rounded-tl-[60px] shadow-[-30px_0_60px_-10px_rgba(15,53,67,0.6)] z-20 ml-[-50px]">
 
                 {/* Decorative squares inspired by reference */}
                 <div className="absolute top-0 right-0 w-full h-full overflow-hidden pointer-events-none">
