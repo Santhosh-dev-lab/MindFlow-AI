@@ -45,7 +45,7 @@ export function AuthPage() {
     return (
         <div className="min-h-screen w-full flex bg-[#F4F4F4] relative overflow-hidden">
 
-            {/* Left Side - Form (Left Side with #F4F4F4 BG) */}
+
             <div className="w-full lg:w-1/2 flex items-center justify-center p-8 relative z-10 bg-[#DEF4ED]">
                 <Link to="/" className="absolute top-8 left-8 text-slate-500 hover:text-slate-900 flex items-center gap-2 transition-colors font-medium">
                     <ArrowLeft className="w-4 h-4" /> Back to Home
@@ -128,7 +128,8 @@ export function AuthPage() {
             </div>
 
             {/* Right Side - Visual (Dark Teal with Light Green Card) */}
-            <div className="hidden lg:flex lg:w-1/2 relative bg-[#0F3543] items-center justify-center p-12 overflow-hidden rounded-bl-[60px] rounded-tl-[60px] shadow-2xl z-20 ml-[-20px]">
+            <div className="hidden lg:flex lg:w-1/2 relative bg-[#0F3543] items-center justify-center p-12 overflow-hidden rounded-bl-[100px] rounded-tl-[100px] shadow-[-20px_0_60px_-15px_rgba(15,53,67,0.5)] z-20 ml-[-50px]">
+
                 {/* Decorative squares inspired by reference */}
                 <div className="absolute top-0 right-0 w-full h-full overflow-hidden pointer-events-none">
                     {/* Top Right Cluster */}
