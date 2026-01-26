@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, ChevronDown, Github, Menu, Command, Brain, Layout, Zap, FileText } from 'lucide-react';
+import { Search, ChevronDown, Github, Menu, Command, Brain, Layout } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface NavbarProps {
