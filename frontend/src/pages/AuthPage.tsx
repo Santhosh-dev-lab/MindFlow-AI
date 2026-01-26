@@ -43,10 +43,10 @@ export function AuthPage() {
     };
 
     return (
-        <div className="min-h-screen w-full flex bg-[#F1F5F2] relative overflow-hidden">
+        <div className="min-h-screen w-full flex bg-[#F4F4F4] relative overflow-hidden">
 
-            {/* Left Side - Form (Left Side with Pale Sage BG) */}
-            <div className="w-full lg:w-1/2 flex items-center justify-center p-8 relative z-10 bg-[#F1F5F2]">
+            {/* Left Side - Form (Left Side with #F4F4F4 BG) */}
+            <div className="w-full lg:w-1/2 flex items-center justify-center p-8 relative z-10 bg-[#DEF4ED]">
                 <Link to="/" className="absolute top-8 left-8 text-slate-500 hover:text-slate-900 flex items-center gap-2 transition-colors font-medium">
                     <ArrowLeft className="w-4 h-4" /> Back to Home
                 </Link>
@@ -111,7 +111,7 @@ export function AuthPage() {
                             <div className="w-full border-t border-slate-300"></div>
                         </div>
                         <div className="relative flex justify-center text-sm">
-                            <span className="px-2 bg-[#F1F5F2] text-slate-500">Or</span>
+                            <span className="px-2 bg-[#F4F4F4] text-slate-500">Or</span>
                         </div>
                     </div>
 
