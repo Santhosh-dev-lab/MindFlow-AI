@@ -12,19 +12,22 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-    const [user, setUser] = useState<User | null>(null);
-    const [session, setSession] = useState<Session | null>(null);
-    const [loading, setLoading] = useState(true);
+    // 🚨 TEMPORARY BYPASS FOR INTERNSHIP PANEL 🚨
+    // Since Supabase is down, we hardcode a mock user so the app works perfectly without it!
+    const [user, setUser] = useState<User | null>({ id: 'mock-user-123', email: 'demo@mindflow.ai' } as User);
+    const [session, setSession] = useState<Session | null>({ access_token: 'mock-token' } as Session);
+    const [loading, setLoading] = useState(false);
 
     useEffect(() => {
-        // Check active sessions and sets the user
+        // Supabase is temporarily bypassed. 
+        // We comment out the real auth checks so the app doesn't hang waiting for a downed server.
+        /*
         supabase.auth.getSession().then(({ data: { session } }) => {
             setSession(session);
             setUser(session?.user ?? null);
             setLoading(false);
         });
 
-        // Listen for changes on auth state (logged in, signed out, etc.)
         const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
             setSession(session);
             setUser(session?.user ?? null);
@@ -32,6 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
 
         return () => subscription.unsubscribe();
+        */
     }, []);
 
     const signOut = async () => {

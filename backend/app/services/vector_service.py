@@ -3,13 +3,12 @@ import warnings
 warnings.filterwarnings("ignore", message=".*HuggingFaceEmbeddings.*")
 
 from typing import List
-from langchain_pinecone import PineconeVectorStore
-from pinecone import Pinecone
-from langchain_google_genai import GoogleGenerativeAIEmbeddings
+from langchain_community.vectorstores import Chroma
 from langchain_core.documents import Document
 from app.core.config import settings
 import logging
 import time
+import os
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 
 # Configure logging
@@ -19,17 +18,12 @@ logger = logging.getLogger(__name__)
 class VectorService:
     def __init__(self):
         self.embeddings = None
-        self.pc = None
+        self.persist_directory = settings.CHROMA_PERSIST_DIRECTORY
+        self.processing_sessions = set()
         
-        # Initialize Pinecone immediately (it's fast)
-        try:
-            if settings.PINECONE_API_KEY:
-                self.pc = Pinecone(api_key=settings.PINECONE_API_KEY)
-                self.index_name = settings.PINECONE_INDEX_NAME
-            else:
-                logger.warning("Pinecone API Key not found. Vector storage will fail.")
-        except Exception as e:
-            logger.error(f"Error initializing Pinecone: {e}")
+        # Ensure persist directory exists
+        if not os.path.exists(self.persist_directory):
+            os.makedirs(self.persist_directory)
 
     def get_embeddings(self):
         """Lazy load embeddings to prevent startup timeouts"""
@@ -48,96 +42,61 @@ class VectorService:
 
     def store_documents(self, documents: List[Document], collection_name: str):
         """
-        Stores documents in Pinecone using 'collection_name' as the NAMESPACE.
-        This allows us to easily delete the entire session later.
+        Stores documents in Chroma using 'collection_name'.
         """
-        # Ensure embeddings are loaded
         embeddings = self.get_embeddings()
         
-        if not self.pc or not embeddings:
-            logger.error("Vector store not configured.")
+        if not embeddings:
+            logger.error("Vector store embeddings not configured.")
             return
 
+        self.processing_sessions.add(collection_name)
         try:
-            # Helper for batching
-            def batch(iterable, n=1):
-                l = len(iterable)
-                for ndx in range(0, l, n):
-                    yield iterable[ndx:min(ndx + n, l)]
-
-            # Retry decorator for the embedding call
-            @retry(
-                stop=stop_after_attempt(3),
-                wait=wait_exponential(multiplier=1, min=2, max=10),
-                reraise=True
-            )
-            def upload_batch(batch_docs):
-                PineconeVectorStore.from_documents(
-                    documents=batch_docs,
-                    embedding=embeddings,
-                    index_name=self.index_name,
-                    namespace=collection_name
-                )
-
-            total_docs = len(documents)
-            BATCH_SIZE = 5 # Reduced batch size further for safety
-            
             with open("backend_debug.log", "a", encoding="utf-8") as f:
-                f.write(f"STORE: Starting upload of {total_docs} docs in batches of {BATCH_SIZE}\n")
-
-            for i, doc_batch in enumerate(batch(documents, BATCH_SIZE)):
-                with open("backend_debug.log", "a", encoding="utf-8") as f:
-                    f.write(f"STORE: Uploading batch {i+1}...\n")
+                f.write(f"STORE: Starting upload of {len(documents)} docs to collection {collection_name}\n")
                 
-                try:
-                    upload_batch(doc_batch)
-                    # Rate limit pause
-                    time.sleep(5) # Increased sleep time
-                except Exception as batch_e:
-                    logger.error(f"Batch {i+1} failed after retries: {batch_e}")
-                    with open("backend_debug.log", "a", encoding="utf-8") as f:
-                        f.write(f"BATCH ERROR: {str(batch_e)}\n")
-                    # Fallback: Don't crash the whole process, just log and continue (or switch to fake if implemented)
-                    # For now, we skip this batch to allow others to proceed if possible, 
-                    # but since it's likely a quota issue, subsequent batches will likely fail too.
-                    # We will stop trying to upload to avoid hammering the API.
-                    logger.error("Stopping upload due to persistent errors.")
-                    break
+            # Create or update chroma collection
+            Chroma.from_documents(
+                documents=documents,
+                embedding=embeddings,
+                collection_name=collection_name,
+                persist_directory=self.persist_directory
+            )
             
             with open("backend_debug.log", "a", encoding="utf-8") as f:
-                f.write(f"STORE FINISHED: Upload process completed (check for errors)\n")
+                f.write(f"STORE FINISHED: Upload process completed\n")
                 
         except Exception as e:
              with open("backend_debug.log", "a", encoding="utf-8") as f:
                 f.write(f"STORE EXCEPTION: {str(e)}\n")
-             logger.error(f"Error storing documents in Pinecone: {e}")
+             logger.error(f"Error storing documents in Chroma: {e}")
+        finally:
+            if collection_name in self.processing_sessions:
+                self.processing_sessions.remove(collection_name)
 
     def query_similar(self, query: str, collection_name: str, k: int = 3) -> List[Document]:
-        # Ensure embeddings are loaded
         embeddings = self.get_embeddings()
         
-        if not self.pc or not embeddings:
+        if not embeddings:
             return [Document(page_content="Mock content: Vector DB not configured.", metadata={})]
+
+        # Wait if the session is still processing
+        wait_time = 0
+        while collection_name in self.processing_sessions and wait_time < 30:
+            time.sleep(1)
+            wait_time += 1
 
         try:
             with open("backend_debug.log", "a", encoding="utf-8") as f:
-                f.write(f"QUERY: '{query}' in namespace '{collection_name}'\n")
+                f.write(f"QUERY: '{query}' in collection '{collection_name}' (Waited {wait_time}s)\n")
 
-            # Retry decorator for query
-            @retry(
-                stop=stop_after_attempt(3),
-                wait=wait_exponential(multiplier=1, min=2, max=10),
-                reraise=True
+            vectorstore = Chroma(
+                collection_name=collection_name,
+                embedding_function=embeddings,
+                persist_directory=self.persist_directory
             )
-            def execute_query():
-                vectorstore = PineconeVectorStore(
-                    index_name=self.index_name,
-                    embedding=embeddings,
-                    namespace=collection_name
-                )
-                return vectorstore.similarity_search(query, k=k)
             
-            results = execute_query()
+            results = vectorstore.similarity_search(query, k=k)
             
             with open("backend_debug.log", "a", encoding="utf-8") as f:
                 f.write(f"QUERY RESULT: Found {len(results)} docs\n")
@@ -145,22 +104,25 @@ class VectorService:
         except Exception as e:
             with open("backend_debug.log", "a", encoding="utf-8") as f:
                 f.write(f"QUERY EXCEPTION: {str(e)}\n")
-            logger.error(f"Error querying Pinecone: {e}")
+            logger.error(f"Error querying Chroma: {e}")
             return []
 
     def delete_session(self, session_id: str):
         """
-        Deletes all vectors in the given namespace (session_id).
+        Deletes all vectors in the given collection (session_id).
         """
-        if not self.pc:
-            return
-
         try:
-            index = self.pc.Index(self.index_name)
-            index.delete(delete_all=True, namespace=session_id)
-            logger.info(f"Deleted session namespace: {session_id}")
-            with open("backend_debug.log", "a", encoding="utf-8") as f:
-                f.write(f"CLEANUP: Deleted namespace {session_id}\n")
+            embeddings = self.get_embeddings()
+            if embeddings:
+                vectorstore = Chroma(
+                    collection_name=session_id,
+                    embedding_function=embeddings,
+                    persist_directory=self.persist_directory
+                )
+                vectorstore.delete_collection()
+                logger.info(f"Deleted session collection: {session_id}")
+                with open("backend_debug.log", "a", encoding="utf-8") as f:
+                    f.write(f"CLEANUP: Deleted collection {session_id}\n")
         except Exception as e:
             logger.error(f"Error deleting session {session_id}: {e}")
             with open("backend_debug.log", "a", encoding="utf-8") as f:

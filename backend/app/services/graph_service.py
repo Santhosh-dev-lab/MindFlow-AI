@@ -4,7 +4,7 @@ import logging
 
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 from google.api_core.exceptions import ResourceExhausted
-from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_community.chat_models import ChatOllama
 from langchain_core.output_parsers import JsonOutputParser
 from langchain_core.prompts import PromptTemplate
 
@@ -14,11 +14,10 @@ logger = logging.getLogger(__name__)
 
 class GraphService:
     def __init__(self):
-        self.llm = ChatGoogleGenerativeAI(
-            model="gemini-flash-latest",
+        self.llm = ChatOllama(
+            model="llama3.2:3b",
             temperature=0.2,
-            max_output_tokens=8192,
-            google_api_key=os.getenv("GOOGLE_API_KEY")
+            num_ctx=4096, # Reduced context window to prevent memory/500 errors
         )
         self.parser = JsonOutputParser()
         
@@ -39,8 +38,8 @@ class GraphService:
             
             **Rules:**
             1. **Single Root:** The Book Title is the Root.
-            2. **Structural Pillars (Level 1):** Identify the 5-8 MAJOR Parts/Chapters. These are your "Main Concepts".
-            3. **Key Insights (Level 2):** For each Pillar, identify 5-8 critical insights, theories, or arguments.
+            2. **Structural Pillars (Level 1):** Identify the 3-4 MAJOR Parts/Chapters. These are your "Main Concepts".
+            3. **Key Insights (Level 2):** For each Pillar, identify 2-3 critical insights, theories, or arguments.
             4. **No Fluff:** Exclude minor examples, anecdotes, or trivia. Focus on the "Big Ideas".
             5. **Strict Hierarchy:** Root -> Pillars -> Insights.
             6. **Connectivity:** Every node MUST be connected. No orphans.
@@ -100,7 +99,7 @@ class GraphService:
             logger.error(f"JSON Parse Error: {e}. Text: {text[:500]}...")
             raise e
 
-    def _create_book_digest(self, text: str, target_chars: int = 40000) -> str:
+    def _create_book_digest(self, text: str, target_chars: int = 4000) -> str:
         """
         Creates a representative digest of a large book to fit within API limits 
         while preserving the structure (ToC, Intro, Chapters, Index).
@@ -111,12 +110,12 @@ class GraphService:
         
         logger.info(f"Creating digest for large text ({total_len} chars). Target: {target_chars}")
         
-        # 1. Head (First 15% or 15k chars): Capture ToC, Intro, Chapter 1
-        head_limit = 15000
+        # 1. Head: Capture ToC, Intro
+        head_limit = 3000
         digest = [text[:head_limit]]
         
-        # 2. Tail (Last 5% or 5k chars): Capture Index, Conclusion
-        tail_limit = 5000
+        # 2. Tail: Capture Index, Conclusion
+        tail_limit = 1000
         digest.append(f"\n... [SKIPPED {total_len - head_limit - tail_limit} CHARS] ...\n")
         digest.append(text[-tail_limit:])
         
@@ -203,8 +202,8 @@ class GraphService:
 
     @retry(
         retry=retry_if_exception_type(ResourceExhausted),
-        stop=stop_after_attempt(3),
-        wait=wait_exponential(multiplier=2, min=4, max=20),
+        stop=stop_after_attempt(2),
+        wait=wait_exponential(multiplier=1, min=2, max=5),
         reraise=True
     )
     async def generate_graph(self, text: str):

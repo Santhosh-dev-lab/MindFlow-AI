@@ -26,7 +26,7 @@ async def chat_with_node(request: ChatRequest):
         # Check if we found ANYTHING. If not, the session might be invalid/expired.
         if not docs or (len(docs) == 1 and "Vector DB not configured" in docs[0].page_content):
             return {
-                "response": "⚠️ **Session Expired or Not Found.**\n\nI cannot find the book content in my memory. This usually happens if the server was restarted or the session timed out.\n\n**Please Refresh the Page and Re-upload the PDF** to start a fresh session.",
+                "response": "**Session Expired or Not Found.**\n\nI cannot find the book content in my memory. This usually happens if the server was restarted or the session timed out.\n\n**Please Refresh the Page and Re-upload the PDF** to start a fresh session.",
                 "context_used": []
             }
         
@@ -161,7 +161,15 @@ async def chat_with_node(request: ChatRequest):
                         answer = clean_content
 
             elif isinstance(raw_content, list):
-                answer = "".join([str(item) for item in raw_content])
+                parts = []
+                for item in raw_content:
+                    if isinstance(item, dict) and "text" in item:
+                        parts.append(item["text"])
+                    elif isinstance(item, str):
+                        parts.append(item)
+                    else:
+                        parts.append(str(item))
+                answer = "".join(parts)
             elif isinstance(raw_content, dict):
                 answer = raw_content.get("text", str(raw_content))
             else:

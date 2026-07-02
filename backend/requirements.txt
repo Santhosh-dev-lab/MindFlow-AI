@@ -14,8 +14,4 @@ tiktoken
 langchain-huggingface
 sentence-transformers
 tenacity
-pinecone
-langchain-pinecone
-sentence-transformers
-langchain-huggingface
 gunicorn
